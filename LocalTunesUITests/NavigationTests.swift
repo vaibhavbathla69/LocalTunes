@@ -96,7 +96,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testAlbumPageFromLibraryAndNowPlayingUsesTrackOrder() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test-isolated-library", "--ui-test-seed-audio", "--ui-test-seed-album"]
+        app.launchArguments = ["--ui-test-isolated-library", "--ui-test-seed-audio", "--ui-test-seed-album", "--ui-test-long-playback"]
         app.launch()
         XCTAssertTrue(app.buttons["home.search"].waitForExistence(timeout: 20))
         app.tabBars.buttons["Library"].tap()
@@ -167,6 +167,8 @@ final class NavigationTests: XCTestCase {
         year.tap(); year.typeText("2024")
         capture(app, name: "21-SearchFilters")
         app.buttons["search.filter.apply"].tap()
+        let libraryTabReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: app.tabBars.buttons["Library"])
+        XCTAssertEqual(XCTWaiter.wait(for: [libraryTabReady], timeout: 10), .completed)
         XCTAssertTrue(app.buttons["song.CI reference tone"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["song.CI second tone"].exists)
         app.tabBars.buttons["Library"].tap()
@@ -380,10 +382,10 @@ final class NavigationTests: XCTestCase {
         // Freeze the screen points before the drag. A live "first handle" query
         // can switch to the dragged row as the collection view reorders it.
         let startFrame = handles.element(boundBy: 1).frame
-        let destinationFrame = handles.element(boundBy: 0).frame
+        let destinationFrame = rows.element(boundBy: 0).frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let start = origin.withOffset(CGVector(dx: startFrame.midX, dy: startFrame.midY))
-        let destination = origin.withOffset(CGVector(dx: destinationFrame.midX, dy: destinationFrame.minY + 2))
+        let destination = origin.withOffset(CGVector(dx: startFrame.midX, dy: destinationFrame.minY + 2))
         start.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
         let reordered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", secondID), object: rows.element(boundBy: 0))
         XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed, "Queue move: \(String(describing: app.collectionViews["queue.list"].value))")
