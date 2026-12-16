@@ -60,6 +60,7 @@ final class PlaybackService: ObservableObject {
     private var lastTickTime = ProcessInfo.processInfo.systemUptime
     private var lastTickPosition: Double = 0
     #if DEBUG
+    private(set) var lastQueueMoveDebug = "none"
     var activePlayerCount: Int {
         [player, fadingPlayer].compactMap { $0 }.filter { $0.timeControlStatus == .playing }.count
     }
@@ -216,6 +217,9 @@ final class PlaybackService: ObservableObject {
         synchronizeCurrentItem()
         queue.position = position
         queue.moveUpcoming(entryIDs: entryIDs, before: destinationID, manual: manual)
+        #if DEBUG
+        lastQueueMoveDebug = "move=\(entryIDs.joined(separator: ",")); before=\(destinationID ?? "end"); manual=\(manual); result=\((manual ? queue.manualEntries : queue.sourceEntries).map(\.id).joined(separator: ","))"
+        #endif
         saveQueue()
         Task { await replaceUpcoming() }
     }

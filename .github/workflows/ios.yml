@@ -72,6 +72,14 @@ jobs:
           if [ "$AUDIO_CHECKS" = "false" ]; then
             CHECKS+=(-skip-testing:LocalTunesTests/FLACPlaybackTests -only-testing:LocalTunesTests -only-testing:LocalTunesUITests/NavigationTests/testEditorialDesignInLightAndDarkAppearance -only-testing:LocalTunesUITests/NavigationTests/testEmptyLibraryNavigationAndPlaylistCreation)
           fi
+          if [ "$AUDIO_CHECKS" = "true" ]; then
+            xcodebuild test -project LocalTunes.xcodeproj -scheme LocalTunes \
+              -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 \
+              -only-testing:LocalTunesUITests/NavigationTests/testQueueCanBeReorderedWhileMusicKeepsPlaying \
+              -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+              -derivedDataPath build/TestData -resultBundlePath build/QueueChecks.xcresult \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee queue-test.log
+          fi
           xcodebuild test -project LocalTunes.xcodeproj -scheme LocalTunes "${CHECKS[@]}" \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" \
             -derivedDataPath build/TestData -resultBundlePath build/Tests.xcresult \
@@ -81,6 +89,8 @@ jobs:
         run: |
           if [ -d build/Tests.xcresult ]; then
             xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/Screenshots
+          elif [ -d build/QueueChecks.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/QueueChecks.xcresult --output-path build/Screenshots
           fi
       - name: Publish diagnostics
         if: always()
@@ -90,6 +100,8 @@ jobs:
           path: |
             build.log
             test.log
+            queue-test.log
+            build/QueueChecks.xcresult
             flac-test.log
             build/FLACTests.xcresult
             build/Tests.xcresult

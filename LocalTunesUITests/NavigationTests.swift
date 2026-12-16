@@ -390,7 +390,7 @@ final class NavigationTests: XCTestCase {
         let destination = origin.withOffset(CGVector(dx: destinationFrame.midX, dy: destinationFrame.minY + 2))
         start.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
         let reordered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", secondID), object: rows.element(boundBy: 0))
-        XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed, "Queue move: \(String(describing: app.collectionViews["queue.list"].value))")
         capture(app, name: "44-LiveQueueEditing")
         app.buttons["queue.edit"].tap()
         app.buttons["queue.clear"].tap()

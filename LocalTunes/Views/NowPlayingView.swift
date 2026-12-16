@@ -155,9 +155,16 @@ struct QueueView: View {
     @State private var saving = false
     @State private var queueName = ""
     @State private var editingQueue = false
+    private var moveDiagnostics: String {
+        #if DEBUG
+        return player.lastQueueMoveDebug
+        #else
+        return ""
+        #endif
+    }
     var body: some View {
         NavigationStack {
-            QueueTrackList(queue: player.queue, currentSong: player.currentSong, revision: library.revision, editing: editingQueue,
+            QueueTrackList(queue: player.queue, currentSong: player.currentSong, revision: library.revision, editing: editingQueue, moveDiagnostics: moveDiagnostics,
                            save: { saving = true }, clear: { player.clearManualQueue() },
                            remove: { player.deleteQueueEntries($0) },
                            move: { player.moveUpcoming(entryIDs: $0, before: $1, manual: $2) },
@@ -190,6 +197,7 @@ private struct QueueTrackList: View, Equatable {
     let currentSong: Song?
     let revision: Int
     let editing: Bool
+    let moveDiagnostics: String
     let save: () -> Void
     let clear: () -> Void
     let remove: (Set<String>) -> Void
@@ -199,7 +207,7 @@ private struct QueueTrackList: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.queue.entries == rhs.queue.entries && lhs.queue.currentID == rhs.queue.currentID &&
         lhs.queue.source == rhs.queue.source && lhs.queue.playNextEntryIDs == rhs.queue.playNextEntryIDs &&
-        lhs.currentSong == rhs.currentSong && lhs.revision == rhs.revision && lhs.editing == rhs.editing
+        lhs.currentSong == rhs.currentSong && lhs.revision == rhs.revision && lhs.editing == rhs.editing && lhs.moveDiagnostics == rhs.moveDiagnostics
     }
 
     var body: some View {
@@ -216,7 +224,12 @@ private struct QueueTrackList: View, Equatable {
                 if queue.manualEntries.isEmpty {
                     Text("Queue empty").foregroundStyle(.secondary).accessibilityIdentifier("queue.empty")
                 }
-                queueRows(queue.manualEntries, manual: true)
+                ForEach(queue.manualEntries) { entry in
+                    QueueSongRow(entry: entry, isCurrent: false, revision: revision, manual: true) { jump(entry.id) }
+                        .listRowBackground(Color.white.opacity(0.05)).listRowSeparator(.hidden)
+                }
+                .onDelete { offsets in remove(Set(offsets.compactMap { queue.manualEntries.indices.contains($0) ? queue.manualEntries[$0].id : nil })) }
+                .onMove { offsets, destination in moveRows(queue.manualEntries, from: offsets, to: destination, manual: true) }
                 Button("Save as playlist", systemImage: "square.and.arrow.down", action: save).disabled(queue.manualEntries.isEmpty)
             } header: {
                 HStack {
@@ -231,7 +244,12 @@ private struct QueueTrackList: View, Equatable {
             }
             if !queue.sourceEntries.isEmpty {
                 Section {
-                    queueRows(queue.sourceEntries, manual: false)
+                    ForEach(queue.sourceEntries) { entry in
+                        QueueSongRow(entry: entry, isCurrent: false, revision: revision, manual: false) { jump(entry.id) }
+                            .listRowBackground(Color.white.opacity(0.05)).listRowSeparator(.hidden)
+                    }
+                    .onDelete { offsets in remove(Set(offsets.compactMap { queue.sourceEntries.indices.contains($0) ? queue.sourceEntries[$0].id : nil })) }
+                    .onMove { offsets, destination in moveRows(queue.sourceEntries, from: offsets, to: destination, manual: false) }
                 } header: {
                     Text(queue.source?.heading ?? "Playing next from your library").textCase(nil)
                         .accessibilityIdentifier("queue.source")
@@ -239,24 +257,18 @@ private struct QueueTrackList: View, Equatable {
             }
         }
         .accessibilityIdentifier("queue.list")
+        .accessibilityValue(moveDiagnostics)
         .environment(\.editMode, .constant(editing ? .active : .inactive))
         .scrollContentBackground(.hidden)
         .background { ArtworkBackdrop(song: currentSong, strength: 0.45).ignoresSafeArea() }
     }
 
-    private func queueRows(_ rows: [QueueEntry], manual: Bool) -> some View {
-        ForEach(rows) { entry in
-            QueueSongRow(entry: entry, isCurrent: false, revision: revision, manual: manual) { jump(entry.id) }
-                .listRowBackground(Color.white.opacity(0.05)).listRowSeparator(.hidden)
-        }
-        .onDelete { offsets in remove(Set(offsets.compactMap { rows.indices.contains($0) ? rows[$0].id : nil })) }
-        .onMove { offsets, destination in
-            let selected = offsets.compactMap { rows.indices.contains($0) ? rows[$0].id : nil }
-            let remaining = rows.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
-            let insertion = destination - offsets.filter { $0 < destination }.count
-            let before = remaining.indices.contains(insertion) ? remaining[insertion].id : nil
-            move(selected, before, manual)
-        }
+    private func moveRows(_ rows: [QueueEntry], from offsets: IndexSet, to destination: Int, manual: Bool) {
+        let selected = offsets.compactMap { rows.indices.contains($0) ? rows[$0].id : nil }
+        let remaining = rows.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+        let insertion = destination - offsets.filter { $0 < destination }.count
+        let before = remaining.indices.contains(insertion) ? remaining[insertion].id : nil
+        move(selected, before, manual)
     }
 }
 
