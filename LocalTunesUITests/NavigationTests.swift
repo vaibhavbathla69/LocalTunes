@@ -381,8 +381,14 @@ final class NavigationTests: XCTestCase {
         let secondID = rows.element(boundBy: 1).identifier
         let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'reorder'"))
         XCTAssertTrue(handles.element(boundBy: 1).waitForExistence(timeout: 5))
-        let destination = handles.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
-        handles.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
+        // Freeze the screen points before the drag. A live "first handle" query
+        // can switch to the dragged row as the collection view reorders it.
+        let startFrame = handles.element(boundBy: 1).frame
+        let destinationFrame = handles.element(boundBy: 0).frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: startFrame.midX, dy: startFrame.midY))
+        let destination = origin.withOffset(CGVector(dx: destinationFrame.midX, dy: destinationFrame.minY + 2))
+        start.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
         let reordered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", secondID), object: rows.element(boundBy: 0))
         XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed)
         capture(app, name: "44-LiveQueueEditing")
