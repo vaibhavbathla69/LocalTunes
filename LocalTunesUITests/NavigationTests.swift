@@ -362,17 +362,13 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testQueueCanBeReorderedWhileMusicKeepsPlaying() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test-isolated-library", "--ui-test-seed-audio", "--ui-test-long-playback"]
+        app.launchArguments = ["--ui-test-isolated-library", "--ui-test-seed-audio", "--ui-test-long-playback", "--ui-test-seed-queue"]
         app.launch()
         XCTAssertTrue(app.buttons["home.search"].waitForExistence(timeout: 20))
-        app.tabBars.buttons["Library"].tap()
-        app.buttons["song.CI reference tone"].tap()
         XCTAssertTrue(app.buttons["miniPlayer"].waitForExistence(timeout: 5))
-        for title in ["CI reference tone", "CI second tone"] {
-            app.buttons["song.\(title)"].press(forDuration: 0.8)
-            app.buttons["Play next"].tap()
-        }
         app.buttons["miniPlayer"].tap()
+        XCTAssertTrue(app.buttons["nowPlaying.playPause"].waitForExistence(timeout: 5))
+        app.buttons["nowPlaying.playPause"].tap()
         app.buttons["nowPlaying.queue"].tap()
         XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
         app.buttons["queue.edit"].tap()

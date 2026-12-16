@@ -60,6 +60,18 @@ enum UITestSupport {
                 try await db.recordListening(song.id, seconds: song.title == "CI reference tone" ? 180 : 240, plays: song.title == "CI reference tone" ? 3 : 8)
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--ui-test-seed-queue") {
+            let songs = try await db.songs(sort: .title)
+            guard let first = songs.first(where: { $0.title == "CI reference tone" }),
+                  let second = songs.first(where: { $0.title == "CI second tone" }) else {
+                throw LibraryError.message("Queue fixture songs missing")
+            }
+            var queue = PlaybackQueue()
+            queue.replace([first.id, second.id], startAt: 0, source: PlaybackSource(title: "your library", kind: "library"))
+            queue.append(first.id, next: true)
+            queue.append(second.id, next: false)
+            try await db.savePlaybackQueue(queue)
+        }
     }
 
     private static func cover(warm: Bool) throws -> Data {
