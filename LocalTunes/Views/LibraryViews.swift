@@ -57,7 +57,7 @@ struct SongListView: View {
             }
             ForEach(songs) { song in SongRow(song: song) { play(song.id) }.listRowSeparator(.hidden).listRowBackground(Color.clear) }
             if canLoadMore { HStack { Spacer(); ProgressView(); Spacer() }.listRowBackground(Color.clear).task { await loadNext() } }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background).scrollDismissesKeyboard(.interactively)
+        }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background).scrollDismissesKeyboard(.interactively)
             .overlay {
                 if songs.isEmpty && !loading && !canLoadMore {
                     ContentUnavailableView(search.isEmpty ? (favourite ? "No liked songs" : "No songs") : "No matches", systemImage: search.isEmpty ? (favourite ? "heart" : "music.note") : "magnifyingglass")
@@ -180,7 +180,7 @@ struct SearchView: View {
                         }.padding(.vertical, 8).listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                     SearchLandingView()
-                }.listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background)
+                }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background)
             }
             else {
                 HStack(spacing: 8) {

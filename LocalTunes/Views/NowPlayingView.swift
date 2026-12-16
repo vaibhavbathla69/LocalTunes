@@ -150,18 +150,17 @@ struct RoutePicker: UIViewRepresentable {
 
 struct QueueView: View {
     @EnvironmentObject private var library: LibraryModel
-    @State private var saving = false
-    @State private var queueName = ""
-    @State private var nextSong: Song?
-    @State private var editingQueue = false
     @EnvironmentObject private var player: PlaybackService
     @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var queueName = ""
+    @State private var editingQueue = false
     var body: some View {
         NavigationStack {
-            QueueTrackList(entries: player.queue.entries, currentID: player.queue.currentID,
-                           currentSong: player.currentSong, nextSong: nextSong, revision: library.revision, editing: editingQueue,
-                           save: { saving = true }, remove: { player.deleteQueueEntries($0) },
-                           move: { player.move(from: $0, to: $1) },
+            QueueTrackList(queue: player.queue, currentSong: player.currentSong, revision: library.revision, editing: editingQueue,
+                           save: { saving = true }, clear: { player.clearManualQueue() },
+                           remove: { player.deleteQueueEntries($0) },
+                           move: { player.moveUpcoming(entryIDs: $0, before: $1, manual: $2) },
                            jump: { id in Task { await player.jump(to: id) } })
                 .equatable()
                 .alert("Save queue", isPresented: $saving) {
@@ -169,19 +168,9 @@ struct QueueView: View {
                     Button("Save") { Task {
                         let name = queueName.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !name.isEmpty else { return }
-                        await library.savePlaylists(library.playlists + [Playlist(name: name, songIDs: player.queue.entries.map(\.songID))])
+                        await library.savePlaylists(library.playlists + [Playlist(name: name, songIDs: player.queue.manualEntries.map(\.songID))])
                     } }
                     Button("Cancel", role: .cancel) { }
-                }
-                .task(id: player.queue.following(automatic: true)?.id) {
-                    if let next = player.queue.following(automatic: true) {
-                        do {
-                            let song = try await library.db.song(next.songID)
-                            guard !Task.isCancelled else { return }
-                            nextSong = song
-                        }
-                        catch { library.errorMessage = error.localizedDescription }
-                    } else { nextSong = nil }
                 }
                 .navigationTitle("Queue").toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -190,54 +179,84 @@ struct QueueView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
                 }
-                .overlay { if player.queue.entries.isEmpty { ContentUnavailableView("Queue empty", systemImage: "list.bullet") } }
         }
     }
 }
 
-/// Playback's clock publishes several times a second. Keep those changes outside
-/// the editable List so UIKit can finish a drag without its data being rebuilt.
+/// Keep clock updates out of the editable List. The two sections share only
+/// playback priority; edits are scoped to their own stable entry identities.
 private struct QueueTrackList: View, Equatable {
-    let entries: [QueueEntry]
-    let currentID: String?
+    let queue: PlaybackQueue
     let currentSong: Song?
-    let nextSong: Song?
     let revision: Int
     let editing: Bool
     let save: () -> Void
+    let clear: () -> Void
     let remove: (Set<String>) -> Void
-    let move: (IndexSet, Int) -> Void
+    let move: ([String], String?, Bool) -> Void
     let jump: (String) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.entries == rhs.entries && lhs.currentID == rhs.currentID &&
-        lhs.currentSong == rhs.currentSong && lhs.nextSong == rhs.nextSong && lhs.revision == rhs.revision && lhs.editing == rhs.editing
+        lhs.queue.entries == rhs.queue.entries && lhs.queue.currentID == rhs.queue.currentID &&
+        lhs.queue.source == rhs.queue.source && lhs.queue.playNextEntryIDs == rhs.queue.playNextEntryIDs &&
+        lhs.currentSong == rhs.currentSong && lhs.revision == rhs.revision && lhs.editing == rhs.editing
     }
 
     var body: some View {
         List {
             if let song = currentSong {
-                Section("Now playing") { Text(song.title).font(.headline); Text(song.artist).foregroundStyle(.secondary) }
+                Section("Now playing") {
+                    HStack(spacing: 12) {
+                        ArtworkView(song: song, size: 48)
+                        VStack(alignment: .leading, spacing: 4) { Text(song.title).font(.headline); Text(song.artist).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                }
             }
-            if let nextSong {
-                Section("Playing next") { Text(nextSong.title).font(.headline); Text(nextSong.artist).foregroundStyle(.secondary) }
-            }
-            Button("Save as playlist", systemImage: "square.and.arrow.down", action: save).disabled(entries.isEmpty)
             Section {
-                ForEach(entries) { entry in
-                    QueueSongRow(entry: entry, isCurrent: entry.id == currentID, revision: revision) { jump(entry.id) }
-                        .listRowBackground(Color.white.opacity(0.05)).listRowSeparator(.hidden)
+                if queue.manualEntries.isEmpty {
+                    Text("Queue empty").foregroundStyle(.secondary).accessibilityIdentifier("queue.empty")
                 }
-                .onDelete { offsets in
-                    remove(Set(offsets.compactMap { entries.indices.contains($0) ? entries[$0].id : nil }))
+                queueRows(queue.manualEntries, manual: true)
+                Button("Save as playlist", systemImage: "square.and.arrow.down", action: save).disabled(queue.manualEntries.isEmpty)
+            } header: {
+                HStack {
+                    Text("Queue")
+                    Spacer()
+                    Button("Clear queue", action: clear).textCase(nil).disabled(queue.manualEntries.isEmpty)
+                        .accessibilityIdentifier("queue.clear")
                 }
-                .onMove(perform: move)
-            } header: { Text("\(entries.count) tracks").accessibilityIdentifier("queue.count") }
+            } footer: {
+                Text("\(queue.manualEntries.count) \(queue.manualEntries.count == 1 ? "track" : "tracks")")
+                    .accessibilityIdentifier("queue.count")
+            }
+            if !queue.sourceEntries.isEmpty {
+                Section {
+                    queueRows(queue.sourceEntries, manual: false)
+                } header: {
+                    Text(queue.source?.heading ?? "Playing next from your library").textCase(nil)
+                        .accessibilityIdentifier("queue.source")
+                }
+            }
         }
         .accessibilityIdentifier("queue.list")
         .environment(\.editMode, .constant(editing ? .active : .inactive))
         .scrollContentBackground(.hidden)
         .background { ArtworkBackdrop(song: currentSong, strength: 0.45).ignoresSafeArea() }
+    }
+
+    private func queueRows(_ rows: [QueueEntry], manual: Bool) -> some View {
+        ForEach(rows) { entry in
+            QueueSongRow(entry: entry, isCurrent: false, revision: revision, manual: manual) { jump(entry.id) }
+                .listRowBackground(Color.white.opacity(0.05)).listRowSeparator(.hidden)
+        }
+        .onDelete { offsets in remove(Set(offsets.compactMap { rows.indices.contains($0) ? rows[$0].id : nil })) }
+        .onMove { offsets, destination in
+            let selected = offsets.compactMap { rows.indices.contains($0) ? rows[$0].id : nil }
+            let remaining = rows.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+            let insertion = destination - offsets.filter { $0 < destination }.count
+            let before = remaining.indices.contains(insertion) ? remaining[insertion].id : nil
+            move(selected, before, manual)
+        }
     }
 }
 
@@ -246,6 +265,7 @@ private struct QueueSongRow: View {
     let entry: QueueEntry
     let isCurrent: Bool
     let revision: Int
+    let manual: Bool
     let select: () -> Void
     @State private var song: Song?
     var body: some View {
@@ -258,7 +278,7 @@ private struct QueueSongRow: View {
             }.padding(.vertical, 6)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("queue.entry.\(entry.id)")
+        .accessibilityIdentifier("queue.\(manual ? "manual" : "source").entry.\(entry.id)")
         .accessibilityLabel(song?.title ?? "Loading")
         .accessibilityValue(isCurrent ? "Now playing" : "Queued")
         .task(id: "\(entry.songID)|\(revision)") { do { song = try await library.db.song(entry.songID) } catch { library.errorMessage = error.localizedDescription } }

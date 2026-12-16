@@ -45,7 +45,7 @@ struct AlbumDetailView: View {
                     .disabled(refreshing).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background)
+        .listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background)
         .navigationTitle(AlbumIdentity.title(albumName)).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

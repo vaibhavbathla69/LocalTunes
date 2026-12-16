@@ -60,7 +60,7 @@ private struct SmartMixDetail: View {
         List {
             Button("Play mix", systemImage: "play.fill") { Task { do { let ids = try await library.db.smartMixIDs(rule); await library.player.play(ids: ids, shuffled: false) } catch { library.errorMessage = error.localizedDescription } } }.disabled(songs.isEmpty)
             ForEach(songs) { song in SongRow(song: song) { Task { await library.player.play(ids: songs.map(\.id), startingAt: song.id, shuffled: false) } } }
-        }.navigationTitle(rule.name).task(id: library.revision) {
+        }.musicListPadding().navigationTitle(rule.name).task(id: library.revision) {
             do { var found: [Song] = []; for id in try await library.db.smartMixIDs(rule) { if let song = try await library.db.song(id) { found.append(song) } }; songs = found }
             catch { library.errorMessage = error.localizedDescription }
         }.overlay { if songs.isEmpty { ContentUnavailableView("No matching songs", systemImage: "line.3.horizontal.decrease.circle") } }

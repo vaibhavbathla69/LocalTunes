@@ -116,9 +116,9 @@ final class PlaybackService: ObservableObject {
         } catch { wantsPlayback = false; report(error) }
     }
 
-    func play(ids: [String], startingAt id: String? = nil, shuffled: Bool? = nil) async {
+    func play(ids: [String], startingAt id: String? = nil, shuffled: Bool? = nil, source: PlaybackSource? = nil) async {
         if let shuffled { queue.shuffle = shuffled }
-        queue.replace(ids, startAt: id.flatMap { ids.firstIndex(of: $0) } ?? 0)
+        queue.replace(ids, startAt: id.flatMap { ids.firstIndex(of: $0) } ?? 0, source: source, preserveManual: true)
         saveQueue()
         await rebuild(autoplay: true)
     }
@@ -163,7 +163,7 @@ final class PlaybackService: ObservableObject {
     func next() async {
         synchronizeCurrentItem()
         guard let entry = queue.following(automatic: false) else { pause(); seek(0); return }
-        queue.currentID = entry.id; queue.position = 0
+        queue.select(entry.id); queue.position = 0
         saveQueue(); await rebuild(autoplay: true)
     }
 
@@ -172,7 +172,7 @@ final class PlaybackService: ObservableObject {
         if position > 3 { seek(0); return }
         guard let index = queue.currentIndex, !queue.entries.isEmpty else { return }
         let previous = index > 0 ? index - 1 : (queue.repeatMode == .all ? queue.entries.count - 1 : 0)
-        queue.currentID = queue.entries[previous].id; queue.position = 0
+        queue.select(queue.entries[previous].id); queue.position = 0
         saveQueue(); await rebuild(autoplay: true)
     }
 
@@ -188,7 +188,7 @@ final class PlaybackService: ObservableObject {
 
     func jump(to entryID: String) async {
         guard queue.entries.contains(where: { $0.id == entryID }) else { return }
-        queue.currentID = entryID; queue.position = 0; saveQueue()
+        queue.jump(to: entryID); queue.position = 0; saveQueue()
         await rebuild(autoplay: true)
     }
 
@@ -210,6 +210,18 @@ final class PlaybackService: ObservableObject {
         queue.position = position
         queue.move(from: offsets, to: destination); saveQueue()
         Task { await replaceUpcoming() }
+    }
+
+    func moveUpcoming(entryIDs: [String], before destinationID: String?, manual: Bool) {
+        synchronizeCurrentItem()
+        queue.position = position
+        queue.moveUpcoming(entryIDs: entryIDs, before: destinationID, manual: manual)
+        saveQueue()
+        Task { await replaceUpcoming() }
+    }
+
+    func clearManualQueue() {
+        deleteQueueEntries(Set(queue.manualEntries.map(\.id)))
     }
 
     /// SwiftUI must see the new row order in the edit callback's transaction.
@@ -403,7 +415,7 @@ final class PlaybackService: ObservableObject {
         enqueueListening()
         if sleepTimer.expired(at: Date(), currentEntry: entry.id) { pauseForTimer(); return }
         handledItem = key
-        queue.currentID = entry.id; queue.position = 0
+        queue.select(entry.id); queue.position = 0
         currentSong = song; duration = song.duration; position = 0
         beginListening(song: song, entry: entry, forceNew: true)
         if !isCrossfading { player.volume = gain(song) }

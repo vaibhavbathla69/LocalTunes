@@ -1,5 +1,25 @@
 import SwiftUI
 
+private struct MusicListBottomInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 16
+}
+
+extension EnvironmentValues {
+    var musicListBottomInset: CGFloat {
+        get { self[MusicListBottomInsetKey.self] }
+        set { self[MusicListBottomInsetKey.self] = newValue }
+    }
+}
+
+private struct MusicListPadding: ViewModifier {
+    @Environment(\.musicListBottomInset) private var inset
+    func body(content: Content) -> some View { content.contentMargins(.bottom, inset, for: .scrollContent) }
+}
+
+extension View {
+    func musicListPadding() -> some View { modifier(MusicListPadding()) }
+}
+
 extension ArtworkColors.RGB {
     var color: Color { Color(red: red, green: green, blue: blue) }
 }

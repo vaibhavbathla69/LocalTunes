@@ -141,6 +141,30 @@ final class FLACPlaybackTests: XCTestCase {
         await player.setVolumeBalancing(false)
     }
     @MainActor
+    func testManualQueuePriorityAndClearKeepAlbumPlayback() async throws {
+        let (root, paths, db, songs) = try await fixture(loop: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let player = PlaybackService(db: db, paths: paths)
+        await player.setCrossfade(0)
+        await player.play(ids: songs.map(\.id), source: PlaybackSource(title: "FLAC Album", kind: "album"))
+        let albumNext = try XCTUnwrap(player.queue.following(automatic: true)?.id)
+        let first = await player.append(songs[1].id, next: false)
+        await player.append(songs[0].id, next: true)
+        XCTAssertEqual(player.queue.manualEntries.count, 2)
+        XCTAssertEqual(player.queue.sourceEntries.first?.id, albumNext)
+        await player.next()
+        XCTAssertEqual(player.queue.currentID, first)
+        player.clearManualQueue()
+        XCTAssertTrue(player.queue.manualEntries.isEmpty)
+        XCTAssertEqual(player.queue.currentID, first)
+        let playing = await waitUntil { player.isPlaying }; XCTAssertTrue(playing)
+        await player.next()
+        XCTAssertEqual(player.queue.currentID, albumNext)
+        XCTAssertEqual(player.queue.source?.kind, "album")
+        player.pause()
+    }
+
+    @MainActor
     func testEditingLiveQueueIsImmediateAndKeepsPlaybackRunning() async throws {
         let (root, paths, db, songs) = try await fixture(loop: true)
         defer { try? FileManager.default.removeItem(at: root) }

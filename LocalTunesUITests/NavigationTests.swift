@@ -115,6 +115,14 @@ final class NavigationTests: XCTestCase {
         app.buttons["miniPlayer"].tap()
         XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["nowPlaying.title"].label, "CI Zulu opener")
+        app.buttons["nowPlaying.queue"].tap()
+        XCTAssertTrue(app.staticTexts["queue.empty"].waitForExistence(timeout: 5))
+        let source = app.staticTexts["queue.source"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(source.label.contains("After Hours"))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.source.entry.'")).count, 1)
+        capture(app, name: "46-SeparateAlbumQueue")
+        app.navigationBars["Queue"].buttons["Done"].tap()
         app.buttons["nowPlaying.album"].tap()
         XCTAssertTrue(app.buttons["player.album.reorder"].waitForExistence(timeout: 5))
         capture(app, name: "16-AlbumFromPlayer")
@@ -249,7 +257,7 @@ final class NavigationTests: XCTestCase {
         app.buttons["nowPlaying.queue"].tap()
         let count = app.descendants(matching: .any).matching(identifier: "queue.count").firstMatch
         XCTAssertTrue(count.waitForExistence(timeout: 5))
-        XCTAssertEqual(count.label.lowercased(), "3 tracks")
+        XCTAssertEqual(count.label.lowercased(), "1 track")
         capture(app, name: "30-QueueAfterRightSwipe")
     }
 
@@ -360,11 +368,15 @@ final class NavigationTests: XCTestCase {
         app.tabBars.buttons["Library"].tap()
         app.buttons["song.CI reference tone"].tap()
         XCTAssertTrue(app.buttons["miniPlayer"].waitForExistence(timeout: 5))
+        for title in ["CI reference tone", "CI second tone"] {
+            app.buttons["song.\(title)"].press(forDuration: 0.8)
+            app.buttons["Play next"].tap()
+        }
         app.buttons["miniPlayer"].tap()
         app.buttons["nowPlaying.queue"].tap()
         XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
         app.buttons["queue.edit"].tap()
-        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.entry.'"))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.manual.entry.'"))
         XCTAssertEqual(rows.count, 2)
         let secondID = rows.element(boundBy: 1).identifier
         let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'reorder'"))
@@ -375,10 +387,35 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed)
         capture(app, name: "44-LiveQueueEditing")
         app.buttons["queue.edit"].tap()
+        app.buttons["queue.clear"].tap()
+        XCTAssertTrue(app.staticTexts["queue.empty"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.manual.entry.'")).count, 0)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.source.entry.'")).count, 1)
+        capture(app, name: "45-ClearedManualQueue")
         app.navigationBars["Queue"].buttons["Done"].tap()
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Pause'"), object: app.buttons["nowPlaying.playPause"])
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
         XCTAssertEqual(app.staticTexts["nowPlaying.title"].label, "CI reference tone")
+    }
+
+    @MainActor
+    func testLastSongScrollsAboveMiniPlayer() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test-isolated-library", "--ui-test-seed-audio", "--ui-test-long-list", "--ui-test-long-playback"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.search"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["song.CI reference tone"].tap()
+        let mini = app.buttons["miniPlayer"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        let last = app.buttons["song.CI ZZZ last"]
+        for _ in 0..<12 {
+            if last.exists && last.isHittable && last.frame.maxY + 8 < mini.frame.minY { break }
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThan(last.frame.maxY + 8, mini.frame.minY)
+        capture(app, name: "47-LastSongAbovePlayer")
     }
 
     @MainActor

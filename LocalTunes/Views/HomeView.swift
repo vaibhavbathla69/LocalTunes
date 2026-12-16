@@ -25,7 +25,7 @@ struct HomeView: View {
                     Button("Choose a folder", systemImage: "folder.badge.plus") { library.importFolder = true }
                 }.listRowBackground(Color.clear)
             }
-        }.listStyle(.plain).scrollContentBackground(.hidden)
+        }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden)
             .background(Palette.background)
             .navigationTitle("Listen Now").navigationBarTitleDisplayMode(.large)
             .toolbarBackground(.regularMaterial, for: .navigationBar)

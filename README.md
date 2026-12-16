@@ -2,6 +2,10 @@
 
 A native, personal, offline iPhone music player. SwiftUI, AVFoundation, MediaPlayer and SQLite; iOS 17 or later. No runtime servers, analytics, streaming subscriptions, online lyrics services or Apple Music permissions. Bring your own unprotected audio files.
 
+### Version 1.8: separate manual and album queues
+
+Queue shows only songs explicitly added with Play Next or Add to Queue. Both append in arrival order, ahead of the album, playlist or library's remaining tracks. The source has its own upcoming section and resumes after the manual queue empties. Clear Queue removes pending manual additions while keeping the current song and source playback. Both sections can be reordered independently; changing albums preserves pending manual additions. Consumed manual entries stay in playback history but do not replay when the album repeats. Existing saved queues remain readable. Song lists include extra scroll space above the floating player.
+
 ### Version 1.7: transfer and listening tools
 
 Settings includes foreground Wi-Fi transfer, appearance preferences, listening sessions and bookmarks. A per-start private LAN address serves a dependency-free browser client. Uploads use 1 MB SHA-256-verified chunks, durable partial manifests, bounded requests and a final verification before files enter Import. Resume rechecks saved chunks against both the phone and the selected PC file. Stop the transfer before importing received files. The server stops on backgrounding or leaving the page; local HTTP transfer is intended for trusted networks. Partial uploads can be explicitly cleared. The app declares its local-network purpose; it does not advertise Bonjour or request multicast entitlements.

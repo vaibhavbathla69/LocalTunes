@@ -96,7 +96,8 @@ final class LibraryModel: ObservableObject {
             var ids = try await db.allIDs(search: search, favourite: favourite, group: group, value: value, sort: sort, searchFilters: searchFilters, smart: smart)
             if shuffled { ids.shuffle() }
             await rememberSearch(search)
-            await player.play(ids: ids, startingAt: id, shuffled: shuffled)
+            let source = PlaybackSource(title: favourite ? "Liked Songs" : (value.map { group == .album ? AlbumIdentity.title($0) : $0 } ?? "your library"), kind: group == .album ? "album" : "library")
+            await player.play(ids: ids, startingAt: id, shuffled: shuffled, source: source)
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -130,7 +131,7 @@ final class LibraryModel: ObservableObject {
         do {
             var ids = try await db.allIDs(group: .album, value: name, sort: .albumTrack)
             if shuffled { ids.shuffle() }
-            await player.play(ids: ids, startingAt: id, shuffled: shuffled)
+            await player.play(ids: ids, startingAt: id, shuffled: shuffled, source: PlaybackSource(title: AlbumIdentity.title(name), kind: "album"))
         } catch { errorMessage = error.localizedDescription }
     }
 

@@ -27,7 +27,7 @@ struct PlaylistsView: View {
                 var values = library.playlists; values.move(fromOffsets: from, toOffset: to)
                 Task { await library.savePlaylists(values) }
             }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background).navigationTitle("Playlists")
+        }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background).navigationTitle("Playlists")
             .toolbar { ToolbarItem(placement: .topBarLeading) { EditButton() }; ToolbarItem(placement: .topBarTrailing) { Button("Create playlist", systemImage: "plus") { name = ""; creating = true } } }
             .alert("New playlist", isPresented: $creating) { TextField("Playlist name", text: $name); Button("Create") { Task { await library.createPlaylist(name) } }; Button("Cancel", role: .cancel) { } }
     }
@@ -50,12 +50,12 @@ struct PlaylistDetailView: View {
                 .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
             if let playlist {
                 HStack {
-                    Button { Task { await player.play(ids: playlist.songIDs) } } label: { Label("Play", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10) }.buttonStyle(.borderedProminent).tint(Palette.accent).foregroundStyle(Palette.onAccent)
-                    Button { Task { await player.play(ids: playlist.songIDs.shuffled()) } } label: { Label("Shuffle", systemImage: "shuffle").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10) }.buttonStyle(.bordered).tint(Palette.accent)
+                    Button { Task { await player.play(ids: playlist.songIDs, source: PlaybackSource(title: playlist.name, kind: "playlist")) } } label: { Label("Play", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10) }.buttonStyle(.borderedProminent).tint(Palette.accent).foregroundStyle(Palette.onAccent)
+                    Button { Task { await player.play(ids: playlist.songIDs.shuffled(), source: PlaybackSource(title: playlist.name, kind: "playlist")) } } label: { Label("Shuffle", systemImage: "shuffle").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10) }.buttonStyle(.bordered).tint(Palette.accent)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(songs) { song in
-                SongRow(song: song) { Task { await player.play(ids: playlist?.songIDs ?? [], startingAt: song.id) } }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                SongRow(song: song) { Task { await player.play(ids: playlist?.songIDs ?? [], startingAt: song.id, source: PlaybackSource(title: playlist?.name ?? "playlist", kind: "playlist")) } }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }.onDelete { offsets in
                 var values = library.playlists
                 guard let index = values.firstIndex(where: { $0.id == playlistID }) else { return }
@@ -70,7 +70,7 @@ struct PlaylistDetailView: View {
                 Task { await library.savePlaylists(values) }
             }
             Button("Add songs", systemImage: "plus") { adding = true }.listRowBackground(Color.clear)
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background).navigationTitle(playlist?.name ?? "Playlist").navigationBarTitleDisplayMode(.inline)
+        }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background).navigationTitle(playlist?.name ?? "Playlist").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 EditButton()
                 Menu {

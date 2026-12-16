@@ -27,7 +27,7 @@ struct ArtistDetailView: View {
                 }
                 NavigationLink("All songs") { SongListView(title: name, group: .artist, groupValue: name) }.listRowBackground(Color.clear)
             }
-        }.listStyle(.plain).scrollContentBackground(.hidden).background(Palette.background)
+        }.listStyle(.plain).musicListPadding().scrollContentBackground(.hidden).background(Palette.background)
             .navigationTitle(displayName.isEmpty ? name : displayName).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { merging = true } label: { Image(systemName: "person.2.fill").frame(width: 44, height: 44) }.accessibilityLabel("Merge duplicate artist").accessibilityIdentifier("artist.merge") } }
             .sheet(isPresented: $merging) { ArtistMergeView(target: displayName.isEmpty ? name : displayName) }

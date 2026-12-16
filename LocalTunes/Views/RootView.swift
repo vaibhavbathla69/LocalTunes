@@ -20,6 +20,7 @@ struct RootView: View {
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
         }
         .toolbarBackground(.regularMaterial, for: .tabBar)
+        .environment(\.musicListBottomInset, player.currentSong == nil ? 16 : 92)
         .toolbarBackground(.visible, for: .tabBar)
         .fullScreenCover(isPresented: $nowPlaying) { NowPlayingView() }
         .fileImporter(isPresented: $library.importFiles, allowedContentTypes: [.audio, UTType(filenameExtension: "lrc") ?? .plainText, .plainText], allowsMultipleSelection: true) { result in handleImport(result) }
