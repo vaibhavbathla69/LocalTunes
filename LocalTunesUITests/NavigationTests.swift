@@ -376,6 +376,7 @@ final class NavigationTests: XCTestCase {
         app.buttons["queue.edit"].tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.manual.entry.'"))
         XCTAssertEqual(rows.count, 2)
+        let firstID = rows.element(boundBy: 0).identifier
         let secondID = rows.element(boundBy: 1).identifier
         let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'reorder'"))
         XCTAssertTrue(handles.element(boundBy: 1).waitForExistence(timeout: 5))
@@ -387,10 +388,15 @@ final class NavigationTests: XCTestCase {
         let start = origin.withOffset(CGVector(dx: startFrame.midX, dy: startFrame.midY))
         let destination = origin.withOffset(CGVector(dx: startFrame.midX, dy: destinationFrame.minY + 2))
         start.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
-        let reordered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", secondID), object: rows.element(boundBy: 0))
+        let orderIsVisible = NSPredicate { _, _ in
+            let first = app.buttons[firstID], second = app.buttons[secondID]
+            return first.exists && second.exists && first.isHittable && second.isHittable && second.frame.minY < first.frame.minY
+        }
+        let reordered = XCTNSPredicateExpectation(predicate: orderIsVisible, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed, "Queue move: \(String(describing: app.collectionViews["queue.list"].value))")
         capture(app, name: "44-LiveQueueEditing")
         app.buttons["queue.edit"].tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: orderIsVisible, object: app)], timeout: 5), .completed, "Order must remain after finishing editing")
         app.buttons["queue.clear"].tap()
         XCTAssertTrue(app.staticTexts["queue.empty"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.manual.entry.'")).count, 0)
