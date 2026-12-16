@@ -381,8 +381,8 @@ final class NavigationTests: XCTestCase {
         let secondID = rows.element(boundBy: 1).identifier
         let handles = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'reorder'"))
         XCTAssertTrue(handles.element(boundBy: 1).waitForExistence(timeout: 5))
-        let destination = handles.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        handles.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5, thenDragTo: destination)
+        let destination = handles.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        handles.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
         let reordered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "identifier == %@", secondID), object: rows.element(boundBy: 0))
         XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 5), .completed)
         capture(app, name: "44-LiveQueueEditing")
